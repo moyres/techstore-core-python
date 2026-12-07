@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+pymongo[srv]
+passlib[bcrypt]
+bcrypt==4.0.1
+pyjwt
+python-dotenv
+httpx
+google-genai
+fpdf2
+openpyxl
+email-validator
