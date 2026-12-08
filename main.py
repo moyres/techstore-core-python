@@ -12,7 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr
 from pymongo import MongoClient
 from bson import ObjectId
-from passlib.context import CryptContext
+import bcrypt
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -45,7 +45,11 @@ col_roles = db["roles"]
 col_usuarios = db["usuarios"]
 col_ventas = db["ventas"]
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
 
 # Cliente Google Gemini
 gemini_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
@@ -78,7 +82,7 @@ def inicializar_datos_nosql():
             col_usuarios.insert_one({
                 "nombre_completo": nombre,
                 "email": email,
-                "password_hash": pwd_context.hash(password),
+                "password_hash": hash_password(password),
                 "rol_id": roles_ids[rol_nom],
                 "rol_nombre": rol_nom,
                 "activo": True,
@@ -143,7 +147,7 @@ def healthcheck():
 @app.post("/api/auth/login")
 def login(datos: LoginRequest):
     usuario = col_usuarios.find_one({"email": datos.email, "activo": True})
-    if not usuario or not pwd_context.verify(datos.password, usuario["password_hash"]):
+    if not usuario or not verify_password(datos.password, usuario["password_hash"]):
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
 
     expiracion = datetime.now(timezone.utc) + timedelta(hours=12)
@@ -197,7 +201,7 @@ def crear_usuario(nuevo: UsuarioCreate, user=Depends(obtener_usuario_actual)):
     res = col_usuarios.insert_one({
         "nombre_completo": nuevo.nombre_completo,
         "email": nuevo.email,
-        "password_hash": pwd_context.hash(nuevo.password),
+        "password_hash": hash_password(nuevo.password),
         "rol_id": roles_doc["_id"] if (roles_doc := rol_doc) else None,
         "rol_nombre": nuevo.rol_nombre,
         "activo": True,
