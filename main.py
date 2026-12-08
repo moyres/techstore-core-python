@@ -27,7 +27,7 @@ app = FastAPI(title="TechStore Core, Ventas & IA Microservice (FastAPI)")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -147,7 +147,13 @@ def healthcheck():
 @app.post("/api/auth/login")
 def login(datos: LoginRequest):
     usuario = col_usuarios.find_one({"email": datos.email, "activo": True})
-    if not usuario or not verify_password(datos.password, usuario["password_hash"]):
+    if not usuario:
+        raise HTTPException(status_code=401, detail="Credenciales incorrectas")
+    try:
+        valido = verify_password(datos.password, usuario["password_hash"])
+    except Exception:
+        valido = False
+    if not valido:
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
 
     expiracion = datetime.now(timezone.utc) + timedelta(hours=12)
